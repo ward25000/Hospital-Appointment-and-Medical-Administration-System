@@ -74,7 +74,7 @@ function Find-JavaHome {
     foreach ($c in $candidates) {
         if ($c -and (Test-Path (Join-Path $c 'bin\jshell.exe'))) { return $c }
     }
-    $found = Get-ChildItem "$env:LOCALAPPDATA\Programs\jdk-17" -Directory -ErrorAction SilentlyContinue |
+    $found = Get-ChildItem "$env:LOCALAPPDATA\Programs\jdk-25" -Directory -ErrorAction SilentlyContinue |
              Sort-Object Name -Descending | Select-Object -First 1
     if ($found -and (Test-Path (Join-Path $found.FullName 'bin\jshell.exe'))) { return $found.FullName }
     return $null

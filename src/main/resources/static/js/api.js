@@ -342,6 +342,21 @@ const referrals = {
   },
 };
 
+const support = {
+  list() {
+    return send('/support');
+  },
+  get(id) {
+    return send(`/support/${id}`);
+  },
+  create(data) {
+    return send('/support', { method: 'POST', body: data });
+  },
+  sendMessage(id, message) {
+    return send(`/support/${id}/messages`, { method: 'POST', body: { message } });
+  },
+};
+
 export const api = {
   auth,
   appointments,
@@ -354,6 +369,7 @@ export const api = {
   me,
   payments,
   referrals,
+  support,
   clinic() {
     return send('/clinic');
   },

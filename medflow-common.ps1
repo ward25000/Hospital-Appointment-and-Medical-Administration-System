@@ -53,13 +53,13 @@ function Get-MfJavaMajor {
 
 function Resolve-MfJavaHome {
     $config = Get-MfConfig
-    $candidates = @((Join-Path $script:MfKit 'runtime\jdk-21'))
+    $candidates = @((Join-Path $script:MfKit 'runtime\jdk-25'))
     if ($config -and $config.JavaHome) { $candidates += $config.JavaHome }
     $candidates += [Environment]::GetEnvironmentVariable('JAVA_HOME', 'User')
     $candidates += [Environment]::GetEnvironmentVariable('JAVA_HOME', 'Machine')
     $candidates += $env:JAVA_HOME
     foreach ($item in $candidates) {
-        if ($item -and (Get-MfJavaMajor $item) -ge 17) { return $item }
+        if ($item -and (Get-MfJavaMajor $item) -ge 25) { return $item }
     }
     return $null
 }
