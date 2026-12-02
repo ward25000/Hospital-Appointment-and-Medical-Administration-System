@@ -2,7 +2,10 @@ package com.ward.hospital.controller;
 
 import com.ward.hospital.dto.auth.IinLookupResponse;
 import com.ward.hospital.dto.auth.IinLookupRequest;
+import com.ward.hospital.dto.auth.AccountInvitationRequest;
+import com.ward.hospital.dto.auth.AccountInvitationResponse;
 import com.ward.hospital.dto.auth.CsrfResponse;
+import com.ward.hospital.dto.auth.InvitedRegistrationRequest;
 import com.ward.hospital.dto.auth.LoginRequest;
 import com.ward.hospital.dto.auth.RegistrationRequest;
 import com.ward.hospital.dto.auth.UserResponse;
@@ -12,6 +15,7 @@ import com.ward.hospital.service.RegistrationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -70,6 +74,27 @@ public class AuthController {
                 principal, null, principal.getAuthorities());
         saveAuthentication(authentication, httpRequest, httpResponse);
         return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(principal));
+    }
+
+    @PostMapping("/register/invited")
+    public ResponseEntity<UserResponse> registerWithInvitation(
+            @Valid @RequestBody InvitedRegistrationRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse) {
+        UserPrincipal principal = registrationService.registerWithInvitation(request);
+        Authentication authentication = new UsernamePasswordAuthenticationToken(
+                principal, null, principal.getAuthorities());
+        saveAuthentication(authentication, httpRequest, httpResponse);
+        return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(principal));
+    }
+
+    @PostMapping("/invitations")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<AccountInvitationResponse> createInvitation(
+            @Valid @RequestBody AccountInvitationRequest request) {
+        AccountInvitationResponse invitation = registrationService.createInvitation(
+                request, currentUserService.requirePrincipal());
+        return ResponseEntity.status(HttpStatus.CREATED).body(invitation);
     }
 
     @PostMapping("/iin")

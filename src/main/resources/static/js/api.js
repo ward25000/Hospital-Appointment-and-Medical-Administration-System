@@ -147,6 +147,14 @@ const auth = {
     await ensureCsrf(true);
     return user;
   },
+  async registerWithInvitation(data) {
+    const user = await send('/auth/register/invited', { method: 'POST', body: data });
+    await ensureCsrf(true);
+    return user;
+  },
+  createInvitation(data) {
+    return send('/auth/invitations', { method: 'POST', body: data });
+  },
   async logout() {
     await send('/auth/logout', { method: 'POST' });
     resetCsrf();

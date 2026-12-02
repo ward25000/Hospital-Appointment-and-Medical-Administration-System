@@ -74,7 +74,8 @@ export async function render(root, ctx) {
         <div class="spacer"></div>
         <button type="button" class="btn btn-secondary btn-icon" id="doctor-refresh" title="${t('Обновить')}">${icon('refresh')}</button>
         ${isAdmin()
-          ? `<button type="button" class="btn btn-primary" id="doctor-new">${icon('user-plus')}<span>${t('Добавить врача')}</span></button>`
+          ? `<button type="button" class="btn btn-secondary" id="account-invitation">${icon('user-plus')}<span>${t('Создать приглашение')}</span></button>
+             <button type="button" class="btn btn-primary" id="doctor-new">${icon('user-plus')}<span>${t('Добавить врача')}</span></button>`
           : ''}
       </div>
       <div class="section-head">
@@ -172,8 +173,145 @@ export async function render(root, ctx) {
   });
   root.querySelector('#doctor-refresh').addEventListener('click', load);
   root.querySelector('#doctor-new')?.addEventListener('click', () => openDoctorForm({ onDone: load }));
+  root.querySelector('#account-invitation')?.addEventListener('click', openInvitationForm);
 
   await load();
+}
+
+function openInvitationForm() {
+  const formId = `invitation-form-${Date.now()}`;
+  const activeSpecializations = specializationsCache.filter((item) => item.active);
+  const modal = openModal({
+    title: t('Создать приглашение'),
+    subtitle: t('Код одноразовый и действует 7 дней. Передайте его сотруднику безопасным способом.'),
+    size: 'lg',
+    body: `
+      <form id="${formId}" class="modal-enter" novalidate>
+        <div class="form-alert hidden" data-form-alert role="alert"></div>
+        <div class="field">
+          <label for="${formId}-role">${t('Роль *')}</label>
+          <select class="select" id="${formId}-role" name="role" required>
+            <option value="ADMIN">${t('Админ')}</option>
+            <option value="DOCTOR">${t('Доктор')}</option>
+            <option value="RECEPTIONIST">${t('Регистратор')}</option>
+          </select>
+        </div>
+        <div class="field" data-invitation-name>
+          <label for="${formId}-fullName">${t('ФИО сотрудника *')}</label>
+          <input class="input" id="${formId}-fullName" name="fullName" maxlength="120">
+        </div>
+        <div class="form-grid hidden" data-invitation-doctor-fields>
+          <div class="field">
+            <label for="${formId}-firstName">${t('Имя *')}</label>
+            <input class="input" id="${formId}-firstName" name="firstName" maxlength="80">
+          </div>
+          <div class="field">
+            <label for="${formId}-lastName">${t('Фамилия *')}</label>
+            <input class="input" id="${formId}-lastName" name="lastName" maxlength="80">
+          </div>
+          <div class="field">
+            <label for="${formId}-middleName">${t('Отчество')}</label>
+            <input class="input" id="${formId}-middleName" name="middleName" maxlength="80">
+          </div>
+          <div class="field">
+            <label for="${formId}-specializationId">${t('Специализация *')}</label>
+            <select class="select" id="${formId}-specializationId" name="specializationId">
+              <option value="">${t('Выберите специализацию')}</option>
+              ${activeSpecializations.map((item) => `
+                <option value="${item.id}">${esc(item.name)}</option>
+              `).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="${formId}-email">Email *</label>
+            <input class="input" type="email" id="${formId}-email" name="email" maxlength="160">
+          </div>
+          <div class="field">
+            <label for="${formId}-phone">${t('Телефон *')}</label>
+            <input class="input" id="${formId}-phone" name="phone" maxlength="30">
+          </div>
+          <div class="field">
+            <label for="${formId}-office">${t('Кабинет *')}</label>
+            <input class="input" id="${formId}-office" name="office" maxlength="30">
+          </div>
+        </div>
+        <div class="hidden" data-invitation-result>
+          <div class="form-alert form-alert-success">${t('Сохраните код и передайте его сотруднику. Повторно посмотреть код будет нельзя.')}</div>
+          <label class="field">
+            <span class="field-label">${t('Одноразовый код приглашения')}</span>
+            <input class="input" data-invitation-code readonly>
+          </label>
+          <p class="hint">${t('Срок действия: {0}', ['7 дней'])}</p>
+        </div>
+      </form>
+    `,
+    footer: `
+      <button type="button" class="btn btn-secondary" data-cancel>${t('Отмена')}</button>
+      <button type="submit" form="${formId}" class="btn btn-primary" data-submit>${t('Создать код')}</button>
+    `,
+  });
+
+  const form = modal.body.querySelector('form');
+  const roleSelect = form.elements.namedItem('role');
+  const nameFields = form.querySelector('[data-invitation-name]');
+  const doctorFields = form.querySelector('[data-invitation-doctor-fields]');
+  const result = form.querySelector('[data-invitation-result]');
+  const submitButton = modal.footer.querySelector('[data-submit]');
+  const updateFields = () => {
+    const isDoctor = roleSelect.value === 'DOCTOR';
+    nameFields.classList.toggle('hidden', isDoctor);
+    doctorFields.classList.toggle('hidden', !isDoctor);
+    nameFields.querySelector('input').disabled = isDoctor;
+    doctorFields.querySelectorAll('input, select').forEach((input) => {
+      input.disabled = !isDoctor;
+    });
+  };
+  roleSelect.addEventListener('change', updateFields);
+  updateFields();
+  modal.footer.querySelector('[data-cancel]').addEventListener('click', () => modal.close());
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    clearFieldErrors(form);
+    const role = roleSelect.value;
+    const payload = { role };
+    if (role === 'DOCTOR') {
+      payload.firstName = form.elements.namedItem('firstName').value.trim();
+      payload.lastName = form.elements.namedItem('lastName').value.trim();
+      payload.middleName = form.elements.namedItem('middleName').value.trim() || null;
+      payload.specializationId = Number(form.elements.namedItem('specializationId').value);
+      payload.email = form.elements.namedItem('email').value.trim();
+      payload.phone = form.elements.namedItem('phone').value.trim();
+      payload.office = form.elements.namedItem('office').value.trim();
+      if (!payload.firstName || !payload.lastName || !payload.specializationId
+          || !payload.email || !payload.phone || !payload.office) {
+        showFormAlert(form, t('Заполните обязательные поля формы'));
+        return;
+      }
+    } else {
+      payload.fullName = form.elements.namedItem('fullName').value.trim();
+      if (!payload.fullName) {
+        showFormAlert(form, t('Заполните обязательные поля формы'));
+        return;
+      }
+    }
+
+    setButtonLoading(submitButton, true, t('Создаём…'));
+    let invitationCreated = false;
+    try {
+      const invitation = await api.auth.createInvitation(payload);
+      form.querySelector('[data-invitation-code]').value = invitation.code;
+      result.classList.remove('hidden');
+      submitButton.innerHTML = `<span>${t('Код создан')}</span>`;
+      submitButton.disabled = true;
+      invitationCreated = true;
+    } catch (error) {
+      applyFieldErrors(form, error.fieldErrors);
+      showFormAlert(form, getErrorMessage(error));
+    } finally {
+      if (!invitationCreated) setButtonLoading(submitButton, false);
+    }
+  });
 }
 
 function openDoctorProfile(doctor, onDone) {

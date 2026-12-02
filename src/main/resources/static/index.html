@@ -60,7 +60,7 @@
     <section class="login-card">
       <div class="auth-mode" role="tablist">
         <button type="button" class="is-active" data-auth-mode="login" role="tab" aria-selected="true" data-i18n="Вход">Вход</button>
-        <button type="button" data-auth-mode="register" role="tab" aria-selected="false" data-i18n="Регистрация пациента">Регистрация пациента</button>
+        <button type="button" data-auth-mode="register" role="tab" aria-selected="false" data-i18n="Регистрация">Регистрация</button>
       </div>
 
       <form id="login-form" class="auth-form is-active" novalidate>
@@ -92,66 +92,89 @@
       </form>
 
       <form id="register-form" class="auth-form" novalidate>
-        <div class="field">
-          <label for="register-iin" data-i18n="ИИН *">ИИН *</label>
-          <input id="register-iin" name="iin" class="input" inputmode="numeric" maxlength="12" autocomplete="off" required>
-          <span class="hint" data-i18n="12 цифр. По нему мы проверим, есть ли ваша карта в клинике.">12 цифр. По нему мы проверим, есть ли ваша карта в клинике.</span>
+        <div data-patient-registration>
+          <div class="field">
+            <label for="register-iin" data-i18n="ИИН *">ИИН *</label>
+            <input id="register-iin" name="iin" class="input" inputmode="numeric" maxlength="12" autocomplete="off" required>
+            <span class="hint" data-i18n="12 цифр. По нему мы проверим, есть ли ваша карта в клинике.">12 цифр. По нему мы проверим, есть ли ваша карта в клинике.</span>
+          </div>
+          <div id="register-iin-status" class="form-alert form-alert-info hidden" role="status"></div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="register-lastName" data-i18n="Фамилия *">Фамилия *</label>
+              <input id="register-lastName" name="lastName" class="input" maxlength="80" autocomplete="family-name" required>
+            </div>
+            <div class="field">
+              <label for="register-firstName" data-i18n="Имя *">Имя *</label>
+              <input id="register-firstName" name="firstName" class="input" maxlength="80" autocomplete="given-name" required>
+            </div>
+            <div class="field span-2">
+              <label for="register-middleName" data-i18n="Отчество">Отчество</label>
+              <input id="register-middleName" name="middleName" class="input" maxlength="80" autocomplete="additional-name">
+            </div>
+            <div class="field">
+              <label for="register-birthDate" data-i18n="Дата рождения *">Дата рождения *</label>
+              <input id="register-birthDate" name="birthDate" type="date" class="input" required>
+            </div>
+            <div class="field">
+              <label for="register-gender" data-i18n="Пол *">Пол *</label>
+              <select id="register-gender" name="gender" class="select" required>
+                <option value="" data-i18n="Выберите пол">Выберите пол</option>
+                <option value="FEMALE" data-i18n="Женский">Женский</option>
+                <option value="MALE" data-i18n="Мужской">Мужской</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="register-phone" data-i18n="Телефон *">Телефон *</label>
+              <input id="register-phone" name="phone" class="input" type="tel" maxlength="25" placeholder="+7 (7__) ___-__-__" autocomplete="tel" required>
+            </div>
+            <div class="field">
+              <label for="register-email">Email *</label>
+              <input id="register-email" name="email" type="email" class="input" maxlength="160" autocomplete="email" required>
+            </div>
+            <div class="field">
+              <label for="register-city" data-i18n="Город, населённый пункт *">Город, населённый пункт *</label>
+              <input id="register-city" name="city" class="input" maxlength="100" autocomplete="address-level2" required>
+            </div>
+            <div class="field">
+              <label for="register-street" data-i18n="Улица *">Улица *</label>
+              <input id="register-street" name="street" class="input" maxlength="120" autocomplete="address-line1" required>
+            </div>
+            <div class="field">
+              <label for="register-house" data-i18n="Дом *">Дом *</label>
+              <input id="register-house" name="house" class="input" maxlength="20" required>
+            </div>
+            <div class="field">
+              <label for="register-apartment" data-i18n="Квартира">Квартира</label>
+              <input id="register-apartment" name="apartment" class="input" maxlength="20">
+            </div>
+          </div>
         </div>
-        <div id="register-iin-status" class="form-alert form-alert-info hidden" role="status"></div>
-        <div class="form-grid">
+        <div class="form-grid hidden" data-invitation-registration>
           <div class="field">
-            <label for="register-lastName" data-i18n="Фамилия *">Фамилия *</label>
-            <input id="register-lastName" name="lastName" class="input" maxlength="80" autocomplete="family-name" required>
-          </div>
-          <div class="field">
-            <label for="register-firstName" data-i18n="Имя *">Имя *</label>
-            <input id="register-firstName" name="firstName" class="input" maxlength="80" autocomplete="given-name" required>
-          </div>
-          <div class="field span-2">
-            <label for="register-middleName" data-i18n="Отчество">Отчество</label>
-            <input id="register-middleName" name="middleName" class="input" maxlength="80" autocomplete="additional-name">
+            <label for="register-username" data-i18n="Логин *">Логин *</label>
+            <input id="register-username" name="username" class="input" minlength="3" maxlength="60" autocomplete="username" required disabled>
+            <span class="hint" data-i18n="Входить нужно по указанному логину.">Входить нужно по указанному логину.</span>
           </div>
           <div class="field">
-            <label for="register-birthDate" data-i18n="Дата рождения *">Дата рождения *</label>
-            <input id="register-birthDate" name="birthDate" type="date" class="input" required>
+            <label for="register-invitation-code" data-i18n="Код приглашения *">Код приглашения *</label>
+            <input id="register-invitation-code" name="invitationCode" class="input" maxlength="100" autocomplete="off" required disabled>
           </div>
-          <div class="field">
-            <label for="register-gender" data-i18n="Пол *">Пол *</label>
-            <select id="register-gender" name="gender" class="select" required>
-              <option value="" data-i18n="Выберите пол">Выберите пол</option>
-              <option value="FEMALE" data-i18n="Женский">Женский</option>
-              <option value="MALE" data-i18n="Мужской">Мужской</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="register-phone" data-i18n="Телефон *">Телефон *</label>
-            <input id="register-phone" name="phone" class="input" type="tel" maxlength="25" placeholder="+7 (7__) ___-__-__" autocomplete="tel" required>
-          </div>
-          <div class="field">
-            <label for="register-email">Email *</label>
-            <input id="register-email" name="email" type="email" class="input" maxlength="160" autocomplete="email" required>
-          </div>
-          <div class="field">
-            <label for="register-city" data-i18n="Город, населённый пункт *">Город, населённый пункт *</label>
-            <input id="register-city" name="city" class="input" maxlength="100" autocomplete="address-level2" required>
-          </div>
-          <div class="field">
-            <label for="register-street" data-i18n="Улица *">Улица *</label>
-            <input id="register-street" name="street" class="input" maxlength="120" autocomplete="address-line1" required>
-          </div>
-          <div class="field">
-            <label for="register-house" data-i18n="Дом *">Дом *</label>
-            <input id="register-house" name="house" class="input" maxlength="20" required>
-          </div>
-          <div class="field">
-            <label for="register-apartment" data-i18n="Квартира">Квартира</label>
-            <input id="register-apartment" name="apartment" class="input" maxlength="20">
-          </div>
-          <div class="field span-2">
-            <label for="register-password" data-i18n="Пароль *">Пароль *</label>
-            <input id="register-password" name="password" type="password" class="input" autocomplete="new-password" minlength="8" maxlength="100" required>
-            <span class="hint" data-i18n="Не менее 8 символов. Входить можно по ИИН.">Не менее 8 символов. Входить можно по ИИН.</span>
-          </div>
+        </div>
+        <div class="field">
+          <label for="register-password" data-i18n="Пароль *">Пароль *</label>
+          <input id="register-password" name="password" type="password" class="input" autocomplete="new-password" minlength="8" maxlength="100" required>
+          <span class="hint" data-patient-password-hint data-i18n="Не менее 8 символов. Входить можно по ИИН.">Не менее 8 символов. Входить можно по ИИН.</span>
+          <span class="hint hidden" data-invited-password-hint data-i18n="Не менее 8 символов.">Не менее 8 символов.</span>
+        </div>
+        <div class="field">
+          <label for="register-role" data-i18n="Роль">Роль</label>
+          <select id="register-role" name="role" class="select">
+            <option value="ADMIN" data-i18n="Админ">Админ</option>
+            <option value="DOCTOR" data-i18n="Доктор">Доктор</option>
+            <option value="RECEPTIONIST" data-i18n="Регистратор">Регистратор</option>
+            <option value="PATIENT" data-i18n="Пациент" selected>Пациент</option>
+          </select>
         </div>
         <div id="register-error" class="form-alert hidden" data-form-alert role="alert"></div>
         <button type="submit" class="btn btn-primary btn-block btn-lg" id="register-submit"><span data-i18n="Создать личный кабинет">Создать личный кабинет</span></button>

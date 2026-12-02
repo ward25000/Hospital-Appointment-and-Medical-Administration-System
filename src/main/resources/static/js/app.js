@@ -563,8 +563,30 @@ function bindIin() {
   });
 }
 
+function updateRegistrationFields() {
+  const isPatient = registerForm.elements.namedItem('role').value === 'PATIENT';
+  const patientFields = registerForm.querySelector('[data-patient-registration]');
+  const invitationFields = registerForm.querySelector('[data-invitation-registration]');
+  patientFields.classList.toggle('hidden', !isPatient);
+  invitationFields.classList.toggle('hidden', isPatient);
+  patientFields.querySelectorAll('input, select').forEach((input) => {
+    input.disabled = !isPatient;
+  });
+  invitationFields.querySelectorAll('input').forEach((input) => {
+    input.disabled = isPatient;
+  });
+  registerForm.querySelector('[data-patient-password-hint]').classList.toggle('hidden', !isPatient);
+  registerForm.querySelector('[data-invited-password-hint]').classList.toggle('hidden', isPatient);
+  if (!isPatient) {
+    document.getElementById('register-iin-status').classList.add('hidden');
+  }
+}
+
 function bindLogin() {
   bindIin();
+  const registerRole = registerForm.elements.namedItem('role');
+  registerRole.addEventListener('change', updateRegistrationFields);
+  updateRegistrationFields();
   document.querySelectorAll('[data-auth-mode]').forEach((button) => {
     button.addEventListener('click', () => setAuthMode(button.dataset.authMode));
   });
@@ -606,6 +628,7 @@ function bindLogin() {
       const user = await api.auth.login({ username, password });
       loginForm.reset();
       registerForm.reset();
+      updateRegistrationFields();
       document.getElementById('register-iin-status').classList.add('hidden');
       toast(user.fullName, 'success', t('Вход выполнен'));
       showApp(user);
@@ -624,21 +647,33 @@ function bindLogin() {
     event.preventDefault();
     clearFieldErrors(registerForm);
     setButtonLoading(registerSubmit, true, t('Создаём кабинет…'));
-    const payload = {
-      iin: formValue(registerForm, 'iin'),
-      lastName: formValue(registerForm, 'lastName'),
-      firstName: formValue(registerForm, 'firstName'),
-      middleName: formValue(registerForm, 'middleName') || null,
-      birthDate: formValue(registerForm, 'birthDate') || null,
-      gender: formValue(registerForm, 'gender') || null,
-      phone: formValue(registerForm, 'phone'),
-      email: formValue(registerForm, 'email'),
-      password: registerForm.elements.namedItem('password').value,
-      ...readAddress(registerForm),
-    };
     try {
-      const user = await api.auth.register(payload);
+      const role = registerRole.value;
+      const password = registerForm.elements.namedItem('password').value;
+      let user;
+      if (role === 'PATIENT') {
+        user = await api.auth.register({
+          iin: formValue(registerForm, 'iin'),
+          lastName: formValue(registerForm, 'lastName'),
+          firstName: formValue(registerForm, 'firstName'),
+          middleName: formValue(registerForm, 'middleName') || null,
+          birthDate: formValue(registerForm, 'birthDate') || null,
+          gender: formValue(registerForm, 'gender') || null,
+          phone: formValue(registerForm, 'phone'),
+          email: formValue(registerForm, 'email'),
+          password,
+          ...readAddress(registerForm),
+        });
+      } else {
+        user = await api.auth.registerWithInvitation({
+          role,
+          username: formValue(registerForm, 'username'),
+          invitationCode: formValue(registerForm, 'invitationCode'),
+          password,
+        });
+      }
       registerForm.reset();
+      updateRegistrationFields();
       document.getElementById('register-iin-status').classList.add('hidden');
       toast(user.fullName, 'success', t('Личный кабинет создан'));
       showApp(user);
