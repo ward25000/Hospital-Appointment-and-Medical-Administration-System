@@ -1,7 +1,7 @@
 # MedFlow — Hospital Appointment and Medical Administration System
 
-![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.5-6DB33F?logo=springboot&logoColor=white)
+![Java](https://img.shields.io/badge/Java-25%20LTS-ED8B00?logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.16-6DB33F?logo=springboot&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-8.x-4479A1?logo=mysql&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-33%20passed-2E8B57)
 ![Frontend](https://img.shields.io/badge/frontend-HTML5%20%7C%20CSS3%20%7C%20JavaScript-F7DF1E)
@@ -96,11 +96,11 @@ Full-stack-приложение для автоматизации работы �
 
 | Слой | Технологии |
 |---|---|
-| Backend | Java 17, Spring Boot 3.3.5, Spring Web MVC, Spring Data JPA, Hibernate, Bean Validation |
+| Backend | Java 25 LTS, Spring Boot 3.5.16, Spring Web MVC, Spring Data JPA, Hibernate, Bean Validation |
 | Безопасность | Spring Security, сессии, BCrypt, CSRF cookie (`XSRF-TOKEN`) |
 | База данных | MySQL 8.x, Flyway, H2 (демо и тесты), HikariCP |
 | Frontend | HTML5, CSS3, JavaScript ES2022, Fetch API, SPA без сборщика |
-| Документация | springdoc-openapi 2.6.0, Swagger UI, Markdown, Mermaid, Postman |
+| Документация | springdoc-openapi 2.10.0, Swagger UI, Markdown, Mermaid, Postman |
 | Тесты | JUnit 5, Spring Boot Test, MockMvc, H2 |
 | Сборка | Maven Wrapper 3.9.9, Spring Boot Maven Plugin |
 
@@ -241,14 +241,14 @@ Spring Security ──► Controller ──► Service ──► Repository ─�
 
 ### Требования
 
-- JDK 17 или 21;
+- JDK 25 LTS или новее;
 - Docker Desktop — для варианта с MySQL;
 - Maven не обязателен: в репозитории есть Maven Wrapper 3.9.9.
 
 ### Автоматическая установка на новом устройстве (Windows)
 
 Двойной клик по `setup.cmd` (или `powershell -ExecutionPolicy Bypass -File .\setup.ps1`)
-ставит Java 17, Git, портативный MySQL 8.4 и создаёт ASCII-ссылку `C:\MedFlow`
+ставит Temurin JDK 25 LTS, Git, портативный MySQL 8.4 и создаёт ASCII-ссылку `C:\MedFlow`
 для запуска из пути с кириллицей. Если Docker Desktop недоступен, скрипт
 ставит совместимую заглушку `docker.cmd`, поэтому команды
 `docker compose up -d`, `docker compose down` и `docker --version` из этого

@@ -236,7 +236,7 @@ $crypto = "$env:USERPROFILE\.m2\repository\org\springframework\security\spring-s
 $jcl    = Get-ChildItem "$env:USERPROFILE\.m2\repository\org\springframework\spring-jcl" -Recurse -Filter *.jar | Select-Object -First 1
 $js = "C:\Users\User\AppData\Local\Temp\opencode\hash.jsh"
 Set-Content $js 'System.out.println(new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().encode("MyNewPass1!"));' -Encoding ASCII
-& "$env:LOCALAPPDATA\Programs\jdk-17\jdk-17.0.21+9\bin\jshell.exe" --class-path "$crypto;$($jcl.FullName)" -q $js
+& "$env:JAVA_HOME\bin\jshell.exe" --class-path "$crypto;$($jcl.FullName)" -q $js
 ```
 
 Скопируй строку `$2a$10$...` и подставь в SQL:

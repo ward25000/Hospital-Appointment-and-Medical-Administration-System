@@ -33,6 +33,7 @@ import * as patientReferralsView from './views/patientReferrals.js';
 import * as patientPaymentsView from './views/patientPayments.js';
 import * as cashDeskView from './views/cashDesk.js';
 import * as referralInboxView from './views/referralInbox.js';
+import * as supportView from './views/support.js';
 
 const ROUTES = {
   dashboard: {
@@ -133,6 +134,13 @@ const ROUTES = {
     roles: ['DOCTOR'],
     nav: 'referral-inbox',
   },
+  support: {
+    title: 'Техническая поддержка',
+    subtitle: 'Обращения и переписка со службой поддержки',
+    module: supportView,
+    roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST', 'PATIENT'],
+    nav: 'support',
+  },
 };
 
 const NAV_GROUPS = [
@@ -163,6 +171,12 @@ const NAV_GROUPS = [
       { route: 'visits', label: 'История посещений', icon: 'visits', roles: ['PATIENT'] },
       { route: 'referrals', label: 'Мои направления', icon: 'referrals', roles: ['PATIENT'] },
       { route: 'payments', label: 'Оплата', icon: 'wallet', roles: ['PATIENT'] },
+    ],
+  },
+  {
+    label: 'Поддержка',
+    items: [
+      { route: 'support', label: 'Техническая поддержка', icon: 'support', roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST', 'PATIENT'] },
     ],
   },
 ];
@@ -295,7 +309,7 @@ function renderNav() {
       return '';
     }
     return `
-      ${index === 1 ? `<div class="sidebar-label">${t(group.label)}</div>` : ''}
+      ${index === 1 || group.label === 'Поддержка' ? `<div class="sidebar-label">${t(group.label)}</div>` : ''}
       ${items.map((item) => `
         <a class="nav-item" href="#/${item.route}" data-route="${item.route}">
           ${icon(item.icon)}

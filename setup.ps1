@@ -3,7 +3,7 @@
     MedFlow - automatic setup for a new Windows device.
 
     Installs (without administrator rights):
-      - portable Temurin JDK 17 (if Java 17+ is missing)
+      - portable Temurin JDK 25 LTS (if Java 25+ is missing)
       - portable Git (if Git is missing)
       - portable MySQL 8.4.11 with hospital_db / hospital
       - a small "docker" compatibility shim if real Docker Desktop is unavailable
@@ -85,8 +85,17 @@ function Set-JavaHome {
 }
 
 function Get-JavaMajor {
-    if (-not (Get-Command java -ErrorAction SilentlyContinue)) { return 0 }
-    $versionText = (cmd /c "java -version 2>&1" | Out-String)
+    param([string]$JavaHome)
+    if ($JavaHome) {
+        $javaExe = Join-Path $JavaHome 'bin\java.exe'
+        if (-not (Test-Path $javaExe) -or -not (Test-Path (Join-Path $JavaHome 'bin\javac.exe'))) { return 0 }
+    } else {
+        $javaCommand = Get-Command java -ErrorAction SilentlyContinue
+        if (-not $javaCommand) { return 0 }
+        $javaExe = $javaCommand.Source
+        if (-not (Test-Path (Join-Path (Split-Path $javaExe -Parent) 'javac.exe'))) { return 0 }
+    }
+    $versionText = (& $javaExe -version 2>&1 | Out-String)
     if ($versionText -match 'version\s+"?(\d+)') {
         $major = [int]$Matches[1]
         if ($major -eq 1) { return 8 }
@@ -103,36 +112,49 @@ Write-Host ""
 Ensure-Dir $ToolsRoot
 Ensure-Dir (Join-Path $ToolsRoot 'bin')
 
-# --- 1. Java 17 ---------------------------------------------------------------
-Write-Step "Checking Java (need 17 or newer)"
-if ((Get-JavaMajor) -lt 17) {
-    Write-Step "Java 17+ is missing - installing portable Temurin JDK 17"
-    $jdkRoot = Join-Path $ToolsRoot 'jdk'
+# --- 1. Java 25 ---------------------------------------------------------------
+$jdkRoot = Join-Path $ToolsRoot 'jdk'
+$javaHome = $env:JAVA_HOME
+$javaMajor = Get-JavaMajor $javaHome
+if ($javaMajor -lt 25) {
+    $pathJava = Get-Command java -ErrorAction SilentlyContinue
+    if ($pathJava) {
+        $pathJavaHome = Split-Path (Split-Path $pathJava.Source -Parent) -Parent
+        if ((Get-JavaMajor $pathJavaHome) -ge 25) {
+            $javaHome = $pathJavaHome
+            $javaMajor = 25
+        }
+    }
+}
+Write-Step "Checking Java (need JDK 25 or newer)"
+if ($javaMajor -lt 25) {
+    Write-Step "Java 25+ is missing - installing portable Temurin JDK 25"
     Ensure-Dir $jdkRoot
-    $jdkHome = $null
     $existingJdk = Get-ChildItem -Path $jdkRoot -Directory -ErrorAction SilentlyContinue |
-        Where-Object { Test-Path (Join-Path $_.FullName 'bin\java.exe') } |
+        Where-Object { (Get-JavaMajor $_.FullName) -ge 25 } |
+        Sort-Object Name -Descending |
         Select-Object -First 1
     if ($existingJdk) {
-        $jdkHome = $existingJdk.FullName
+        $javaHome = $existingJdk.FullName
     } else {
-        $jdkZip = Join-Path $ToolsRoot 'jdk17.zip'
-        Download-File 'https://api.adoptium.net/v3/binary/latest/17/ga/windows/x64/jdk/hotspot/normal/eclipse' $jdkZip
+        $jdkZip = Join-Path $ToolsRoot 'jdk25.zip'
+        Download-File 'https://api.adoptium.net/v3/binary/latest/25/ga/windows/x64/jdk/hotspot/normal/eclipse' $jdkZip
         $extractDir = Join-Path $ToolsRoot 'jdk-extract'
         Ensure-Dir $extractDir
         Expand-Archive -Path $jdkZip -DestinationPath $extractDir -Force
         $inner = Get-ChildItem -Path $extractDir -Directory |
-            Where-Object { Test-Path (Join-Path $_.FullName 'bin\java.exe') } |
+            Where-Object { (Get-JavaMajor $_.FullName) -ge 25 } |
             Select-Object -First 1
-        if (-not $inner) { throw 'JDK archive did not contain bin\\java.exe' }
-        $jdkHome = Join-Path $jdkRoot $inner.Name
-        if (-not (Test-Path $jdkHome)) { Move-Item -Path $inner.FullName -Destination $jdkHome }
+        if (-not $inner) { throw 'JDK archive did not contain a Java 25+ JDK' }
+        $javaHome = Join-Path $jdkRoot $inner.Name
+        if (-not (Test-Path $javaHome)) { Move-Item -Path $inner.FullName -Destination $javaHome }
         Remove-Item -Path $extractDir -Recurse -Force -ErrorAction SilentlyContinue
     }
-    Set-JavaHome $jdkHome
-    Write-Step "Java installed: $jdkHome"
+    Set-JavaHome $javaHome
+    Write-Step "Java installed: $javaHome"
 } else {
-    Write-Step "Java $(Get-JavaMajor) found, skipping"
+    Set-JavaHome $javaHome
+    Write-Step "Java $javaMajor found, skipping"
 }
 
 # --- 2. Git -------------------------------------------------------------------

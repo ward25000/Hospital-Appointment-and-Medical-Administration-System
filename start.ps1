@@ -37,7 +37,7 @@ try {
 
     Write-Host '[2/3] Java' -ForegroundColor Cyan
     $javaHome = Resolve-MfJavaHome
-    if (-not $javaHome) { throw 'Не найдена Java 17 или новее. Запусти setup.cmd.' }
+    if (-not $javaHome) { throw 'Не найден JDK 25 или новее. Запусти setup.cmd.' }
     $env:JAVA_HOME = $javaHome
     Write-Host "  $javaHome" -ForegroundColor Green
 
