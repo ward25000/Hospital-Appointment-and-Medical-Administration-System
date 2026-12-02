@@ -3,6 +3,7 @@ package com.ward.hospital.dto.support;
 import com.ward.hospital.domain.SupportMessage;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public record SupportMessageResponse(
         Long id,
@@ -10,7 +11,8 @@ public record SupportMessageResponse(
         String senderName,
         String senderRole,
         String content,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        List<SupportAttachmentResponse> attachments
 ) {
 
     public static SupportMessageResponse from(SupportMessage message) {
@@ -20,7 +22,11 @@ public record SupportMessageResponse(
                 message.getSender().getFullName(),
                 message.getSender().getRole().getLabel(),
                 message.getContent(),
-                message.getCreatedAt()
+                message.getCreatedAt(),
+                message.getAttachments().stream()
+                        .map(attachment -> SupportAttachmentResponse.from(
+                                attachment, message.getTicket().getId(), message.getId()))
+                        .toList()
         );
     }
 }

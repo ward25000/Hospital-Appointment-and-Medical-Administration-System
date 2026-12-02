@@ -221,7 +221,10 @@ ul { margin: 0; padding: 0; list-style: none; }
 .support-reply-footer .form-alert { margin-right: auto; }
 .support-layout { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 18px; align-items: start; }
 .support-ticket-list { padding: 8px; max-height: 680px; overflow-y: auto; }
+.support-ticket-row { display: flex; align-items: center; gap: 4px; }
 .support-ticket { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 12px; border: 0; border-radius: var(--radius); background: transparent; text-align: left; }
+.support-ticket-row .support-ticket { flex: 1; min-width: 0; }
+.support-ticket-delete { flex: 0 0 auto; }
 .support-ticket:hover, .support-ticket.is-selected { background: var(--primary-pale); }
 .support-ticket-title { font-weight: 600; overflow-wrap: anywhere; }
 .support-ticket-owner, .support-ticket-meta { color: var(--muted); font-size: 12.5px; }
@@ -235,6 +238,10 @@ ul { margin: 0; padding: 0; list-style: none; }
 .support-message-meta strong { font-size: 13px; }
 .support-message-meta span { color: var(--muted); font-size: 12px; }
 .support-message p { white-space: normal; }
+.support-attachments { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.support-attachment { display: grid; gap: 4px; max-width: 220px; color: var(--primary-strong); font-size: 12px; }
+.support-attachment img { width: 100%; max-height: 180px; border: 1px solid var(--border); border-radius: var(--radius-sm); object-fit: contain; background: var(--surface); }
+.support-attachment span { overflow-wrap: anywhere; }
 .support-reply { display: grid; gap: 12px; padding: 16px 20px 20px; border-top: 1px solid var(--border); }
 .check-row { display: flex; align-items: center; gap: 9px; }
 .checkbox { width: 17px; height: 17px; flex: 0 0 auto; accent-color: var(--primary); cursor: pointer; }

@@ -6,7 +6,12 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "support_messages", indexes = {
@@ -25,6 +30,10 @@ public class SupportMessage extends BaseEntity {
     @Column(name = "content", nullable = false, length = 4000)
     private String content;
 
+    @OneToMany(mappedBy = "message", fetch = FetchType.LAZY)
+    @OrderBy("id ASC")
+    private Set<SupportAttachment> attachments = new LinkedHashSet<>();
+
     protected SupportMessage() {
     }
 
@@ -40,5 +49,17 @@ public class SupportMessage extends BaseEntity {
 
     public String getContent() {
         return content;
+    }
+
+    public SupportTicket getTicket() {
+        return ticket;
+    }
+
+    public Set<SupportAttachment> getAttachments() {
+        return attachments;
+    }
+
+    public void addAttachment(SupportAttachment attachment) {
+        attachments.add(attachment);
     }
 }

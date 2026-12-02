@@ -1,17 +1,21 @@
 import { api, getErrorMessage } from '../api.js';
 import { t } from '../i18n.js';
 import {
-  esc, formatDateTime, loadingState, emptyState, errorState, toast,
+  icon, esc, formatDateTime, loadingState, emptyState, errorState, toast, confirmDialog,
 } from '../ui.js';
 
 function ticketRow(ticket, user, selectedId) {
   const isAdmin = user.role === 'ADMIN';
   return `
-    <button type="button" class="support-ticket${ticket.id === selectedId ? ' is-selected' : ''}" data-ticket-id="${ticket.id}">
-      <span class="support-ticket-title">${esc(ticket.subject)}</span>
-      ${isAdmin ? `<span class="support-ticket-owner">${esc(ticket.ownerName)} · ${esc(ticket.ownerRole)}</span>` : ''}
-      <span class="support-ticket-meta">${formatDateTime(ticket.lastMessageAt)} · ${t('Сообщений: {0}', [ticket.messageCount])}</span>
-    </button>`;
+    <div class="support-ticket-row">
+      <button type="button" class="support-ticket${ticket.id === selectedId ? ' is-selected' : ''}" data-ticket-id="${ticket.id}">
+        <span class="support-ticket-title">${esc(ticket.subject)}</span>
+        ${isAdmin ? `<span class="support-ticket-owner">${esc(ticket.ownerName)} · ${esc(ticket.ownerRole)}</span>` : ''}
+        <span class="support-ticket-meta">${formatDateTime(ticket.lastMessageAt)} · ${t('Сообщений: {0}', [ticket.messageCount])}</span>
+      </button>
+      <button type="button" class="icon-action danger support-ticket-delete" data-delete-ticket="${ticket.id}"
+        title="${t('Удалить обращение')}" aria-label="${t('Удалить обращение')}">${icon('trash')}</button>
+    </div>`;
 }
 
 function conversationMarkup(ticket, user) {
@@ -22,6 +26,14 @@ function conversationMarkup(ticket, user) {
         <span>${esc(message.senderRole)} · ${formatDateTime(message.createdAt)}</span>
       </div>
       <p>${esc(message.content).replaceAll('\n', '<br>')}</p>
+      ${(message.attachments || []).length ? `
+        <div class="support-attachments">
+          ${message.attachments.map((file) => `
+            <a class="support-attachment" href="${esc(file.downloadUrl)}" target="_blank" rel="noopener">
+              <img src="${esc(file.downloadUrl)}" alt="${esc(file.fileName)}" loading="lazy">
+              <span>${esc(file.fileName)}</span>
+            </a>`).join('')}
+        </div>` : ''}
     </article>`).join('');
   return `
     <div class="card-header support-conversation-header">
@@ -62,6 +74,11 @@ export async function render(root, { user }) {
           <label class="field">
             <span class="field-label">${t('Описание проблемы')}</span>
             <textarea class="textarea" name="message" rows="3" maxlength="4000" required></textarea>
+          </label>
+          <label class="field">
+            <span class="field-label">${t('Прикрепить изображения')}</span>
+            <input class="input" type="file" name="files" accept="image/png,image/jpeg,.png,.jpg,.jpeg" multiple>
+            <span class="hint">${t('PNG или JPEG, до 5 файлов по 5 МБ каждый.')}</span>
           </label>
           <div class="support-reply-footer">
             <span class="form-alert hidden" data-create-error></span>
@@ -137,10 +154,32 @@ export async function render(root, { user }) {
       ticketList.querySelectorAll('[data-ticket-id]').forEach((button) => {
         button.addEventListener('click', () => openTicket(Number(button.dataset.ticketId)));
       });
+      ticketList.querySelectorAll('[data-delete-ticket]').forEach((button) => {
+        button.addEventListener('click', () => removeTicket(Number(button.dataset.deleteTicket)));
+      });
       await openTicket(chosenId);
     } catch (error) {
       ticketList.innerHTML = errorState(getErrorMessage(error));
       ticketList.querySelector('[data-retry]')?.addEventListener('click', () => loadTickets());
+    }
+  }
+
+  async function removeTicket(id) {
+    const confirmed = await confirmDialog({
+      title: t('Удалить обращение?'),
+      message: t('Обращение, переписка и прикреплённые файлы будут удалены без возможности восстановления.'),
+      confirmText: t('Удалить обращение'),
+      cancelText: t('Отмена'),
+    });
+    if (!confirmed) return;
+
+    try {
+      await api.support.remove(id);
+      if (selectedId === id) selectedId = null;
+      toast(t('Обращение удалено'), 'success');
+      await loadTickets();
+    } catch (error) {
+      toast(getErrorMessage(error), 'error', t('Не удалось удалить обращение'));
     }
   }
 
@@ -155,6 +194,7 @@ export async function render(root, { user }) {
       const result = await api.support.create({
         subject: formValue(form, 'subject'),
         message: formValue(form, 'message'),
+        files: [...form.elements.namedItem('files').files],
       });
       form.reset();
       toast(t('Обращение отправлено'));

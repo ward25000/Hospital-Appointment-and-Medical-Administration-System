@@ -74,7 +74,8 @@ function buildQuery(params = {}) {
 async function send(path, options = {}, retry = true) {
   const method = (options.method || 'GET').toUpperCase();
   const headers = { Accept: 'application/json', 'Accept-Language': getLang(), ...(options.headers || {}) };
-  if (options.body !== undefined) {
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  if (options.body !== undefined && !isFormData) {
     headers['Content-Type'] = 'application/json';
   }
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
@@ -88,7 +89,7 @@ async function send(path, options = {}, retry = true) {
       method,
       credentials: 'same-origin',
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.body === undefined ? undefined : (isFormData ? options.body : JSON.stringify(options.body)),
       signal: options.signal,
     });
   } catch (error) {
@@ -349,8 +350,16 @@ const support = {
   get(id) {
     return send(`/support/${id}`);
   },
+  remove(id) {
+    return send(`/support/${id}`, { method: 'DELETE' });
+  },
   create(data) {
-    return send('/support', { method: 'POST', body: data });
+    const body = new FormData();
+    body.append('ticket', new Blob([JSON.stringify({ subject: data.subject, message: data.message })], {
+      type: 'application/json',
+    }));
+    (data.files || []).forEach((file) => body.append('files', file, file.name));
+    return send('/support', { method: 'POST', body });
   },
   sendMessage(id, message) {
     return send(`/support/${id}/messages`, { method: 'POST', body: { message } });

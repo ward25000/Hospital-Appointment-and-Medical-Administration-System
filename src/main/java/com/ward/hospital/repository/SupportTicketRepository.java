@@ -17,7 +17,7 @@ public interface SupportTicketRepository extends JpaRepository<SupportTicket, Lo
     @EntityGraph(attributePaths = "owner")
     List<SupportTicket> findByOwnerIdOrderByLastMessageAtDesc(Long ownerId);
 
-    @EntityGraph(attributePaths = {"owner", "messages", "messages.sender"})
+    @EntityGraph(attributePaths = {"owner", "messages", "messages.sender", "messages.attachments"})
     @Query("select distinct t from SupportTicket t where t.id = :id")
     Optional<SupportTicket> findDetailedById(@Param("id") Long id);
 }

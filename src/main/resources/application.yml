@@ -3,6 +3,10 @@ spring:
     name: hospital-appointment-system
   profiles:
     default: mysql
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 26MB
   jpa:
     open-in-view: false
   jackson:
