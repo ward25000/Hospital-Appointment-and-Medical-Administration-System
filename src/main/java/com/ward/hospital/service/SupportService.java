@@ -110,7 +110,8 @@ public class SupportService {
             SupportAttachment saved = attachmentRepository.save(entity);
             attachmentContentRepository.save(new SupportAttachmentContent(saved, attachment.content()));
         }
-        notificationService.notifyAdministrators(ticket);
+        notificationService.notifyAdministrators(ticket, SupportNotificationType.NEW_SUPPORT_TICKET,
+                owner.getFullName());
         return SupportTicketResponse.from(ticketRepository.findDetailedById(ticket.getId())
                 .orElseThrow(() -> new NotFoundException("Обращение не найдено")));
     }
@@ -142,6 +143,13 @@ public class SupportService {
         ticket.addMessage(message);
         messageRepository.save(message);
         ticket.setLastMessageAt(LocalDateTime.now());
+        if (actor.isAdmin()) {
+            notificationService.notifyOwner(ticket, SupportNotificationType.SUPPORT_NEW_MESSAGE,
+                    sender.getFullName());
+        } else {
+            notificationService.notifyAdministrators(ticket, SupportNotificationType.SUPPORT_NEW_MESSAGE,
+                    sender.getFullName());
+        }
         return SupportTicketResponse.from(ticketRepository.findDetailedById(ticketId)
                 .orElseThrow(() -> new NotFoundException("Обращение не найдено")));
     }
@@ -152,7 +160,7 @@ public class SupportService {
         requireStatus(ticket, SupportTicketStatus.PENDING);
         ticket.setStatus(SupportTicketStatus.ACCEPTED);
         addSystemMessage(ticket, "Заявка принята");
-        notificationService.notifyOwner(ticket, SupportNotificationType.SUPPORT_TICKET_ACCEPTED);
+        notificationService.notifyOwner(ticket, SupportNotificationType.SUPPORT_TICKET_ACCEPTED, null);
         return reloadTicket(ticketId);
     }
 
@@ -166,7 +174,7 @@ public class SupportService {
         ticket.addMessage(reason);
         messageRepository.save(reason);
         ticket.setLastMessageAt(LocalDateTime.now());
-        notificationService.notifyOwner(ticket, SupportNotificationType.SUPPORT_TICKET_REJECTED);
+        notificationService.notifyOwner(ticket, SupportNotificationType.SUPPORT_TICKET_REJECTED, null);
         return reloadTicket(ticketId);
     }
 
@@ -176,7 +184,7 @@ public class SupportService {
         requireStatus(ticket, SupportTicketStatus.ACCEPTED);
         ticket.setStatus(SupportTicketStatus.RESOLVED);
         addSystemMessage(ticket, "Рассмотрено");
-        notificationService.notifyOwner(ticket, SupportNotificationType.SUPPORT_TICKET_RESOLVED);
+        notificationService.notifyOwner(ticket, SupportNotificationType.SUPPORT_TICKET_RESOLVED, null);
         return reloadTicket(ticketId);
     }
 

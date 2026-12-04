@@ -48,14 +48,14 @@ public class SupportNotificationService {
     }
 
     @Transactional
-    public void notifyAdministrators(SupportTicket ticket) {
+    public void notifyAdministrators(SupportTicket ticket, SupportNotificationType type, String senderName) {
         notifyUsers(userRepository.findAllByRoleAndEnabledTrue(Role.ADMIN), ticket,
-                SupportNotificationType.NEW_SUPPORT_TICKET);
+                type, senderName);
     }
 
     @Transactional
-    public void notifyOwner(SupportTicket ticket, SupportNotificationType type) {
-        notificationRepository.save(new SupportNotification(ticket.getOwner(), ticket, type));
+    public void notifyOwner(SupportTicket ticket, SupportNotificationType type, String senderName) {
+        notificationRepository.save(new SupportNotification(ticket.getOwner(), ticket, type, senderName));
     }
 
     @Transactional
@@ -63,9 +63,10 @@ public class SupportNotificationService {
         notificationRepository.deleteAllByTicketId(ticketId);
     }
 
-    private void notifyUsers(List<User> users, SupportTicket ticket, SupportNotificationType type) {
+    private void notifyUsers(List<User> users, SupportTicket ticket, SupportNotificationType type,
+                             String senderName) {
         users.stream()
-                .map(user -> new SupportNotification(user, ticket, type))
+                .map(user -> new SupportNotification(user, ticket, type, senderName))
                 .forEach(notificationRepository::save);
     }
 }

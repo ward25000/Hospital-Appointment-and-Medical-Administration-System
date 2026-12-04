@@ -491,6 +491,11 @@ function supportNotificationCopy(notification) {
       return { title: t('Техническая поддержка'), message: t('Ваша жалоба отклонена') };
     case 'SUPPORT_TICKET_RESOLVED':
       return { title: t('Техническая поддержка'), message: t('Рассмотрено') };
+    case 'SUPPORT_NEW_MESSAGE':
+      return {
+        title: t('Новое сообщение в техподдержке'),
+        message: t('Новое сообщение от {0}', [notification.senderName]),
+      };
     default:
       return null;
   }

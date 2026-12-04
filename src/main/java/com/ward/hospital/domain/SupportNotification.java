@@ -31,16 +31,21 @@ public class SupportNotification extends BaseEntity {
     @Column(name = "notification_type", nullable = false, length = 40)
     private SupportNotificationType type;
 
+    @Column(name = "sender_name", length = 120)
+    private String senderName;
+
     @Column(name = "read_at")
     private LocalDateTime readAt;
 
     protected SupportNotification() {
     }
 
-    public SupportNotification(User recipient, SupportTicket ticket, SupportNotificationType type) {
+    public SupportNotification(User recipient, SupportTicket ticket, SupportNotificationType type,
+                               String senderName) {
         this.recipient = recipient;
         this.ticket = ticket;
         this.type = type;
+        this.senderName = senderName;
     }
 
     public User getRecipient() {
@@ -53,6 +58,10 @@ public class SupportNotification extends BaseEntity {
 
     public SupportNotificationType getType() {
         return type;
+    }
+
+    public String getSenderName() {
+        return senderName;
     }
 
     public LocalDateTime getReadAt() {

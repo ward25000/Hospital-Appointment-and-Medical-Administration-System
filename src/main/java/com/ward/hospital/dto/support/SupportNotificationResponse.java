@@ -10,6 +10,7 @@ public record SupportNotificationResponse(
         Long ticketId,
         String ticketSubject,
         SupportNotificationType type,
+        String senderName,
         LocalDateTime createdAt
 ) {
 
@@ -19,6 +20,7 @@ public record SupportNotificationResponse(
                 notification.getTicket().getId(),
                 notification.getTicket().getSubject(),
                 notification.getType(),
+                notification.getSenderName(),
                 notification.getCreatedAt()
         );
     }

@@ -23,7 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.UUID;
+import java.util.stream.StreamSupport;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -153,16 +155,34 @@ class SupportControllerIntegrationTest {
                                 .andExpect(jsonPath("$.messages.length()").value(3))
                                 .andExpect(jsonPath("$.messages[2].senderRole").value("Администратор"));
 
+        String patientNotifications = mockMvc.perform(get("/api/support/notifications").with(user(patient)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertNotificationReceived(patientNotifications, "SUPPORT_NEW_MESSAGE", "Администратор");
+
+        mockMvc.perform(post("/api/support/" + ticketId + "/messages")
+                        .with(user(patient)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":"Спасибо, теперь работает"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages.length()").value(4));
+        String adminNotifications = mockMvc.perform(get("/api/support/notifications").with(user(admin)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertNotificationReceived(adminNotifications, "SUPPORT_NEW_MESSAGE", "Пациент");
+
         mockMvc.perform(get("/api/support/" + ticketId).with(user(patient)))
                 .andExpect(status().isOk())
-                                .andExpect(jsonPath("$.messages.length()").value(3))
-                                .andExpect(jsonPath("$.messages[2].content").value("Проверили обращение, попробуйте обновить страницу"));
+                                .andExpect(jsonPath("$.messages.length()").value(4))
+                                .andExpect(jsonPath("$.messages[3].content").value("Спасибо, теперь работает"));
 
         mockMvc.perform(post("/api/support/" + ticketId + "/resolve")
                                         .with(user(admin)).with(csrf()))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.status").value("RESOLVED"))
-                                .andExpect(jsonPath("$.messages[3].content").value("Рассмотрено"));
+                                        .andExpect(jsonPath("$.messages[4].content").value("Рассмотрено"));
     }
 
     @Test
@@ -340,6 +360,14 @@ class SupportControllerIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return objectMapper.readTree(response);
+    }
+
+    private void assertNotificationReceived(String response, String type, String senderName) throws Exception {
+        JsonNode notifications = objectMapper.readTree(response);
+        boolean found = StreamSupport.stream(notifications.spliterator(), false)
+                .anyMatch(notification -> type.equals(notification.path("type").asText())
+                        && senderName.equals(notification.path("senderName").asText()));
+        assertTrue(found, () -> "Expected notification " + type + " from " + senderName + " in " + notifications);
     }
 
     private UserPrincipal principal(User user, Role role) {
