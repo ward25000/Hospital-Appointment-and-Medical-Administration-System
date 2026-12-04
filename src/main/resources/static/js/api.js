@@ -372,6 +372,37 @@ const support = {
   sendMessage(id, message) {
     return send(`/support/${id}/messages`, { method: 'POST', body: { message } });
   },
+  accept(id) {
+    return send(`/support/${id}/accept`, { method: 'POST' });
+  },
+  reject(id, reason) {
+    return send(`/support/${id}/reject`, { method: 'POST', body: { reason } });
+  },
+  resolve(id) {
+    return send(`/support/${id}/resolve`, { method: 'POST' });
+  },
+  faq: {
+    list() {
+      return send('/support/faq');
+    },
+    create(data) {
+      return send('/support/faq', { method: 'POST', body: data });
+    },
+    update(id, data) {
+      return send(`/support/faq/${id}`, { method: 'PUT', body: data });
+    },
+    remove(id) {
+      return send(`/support/faq/${id}`, { method: 'DELETE' });
+    },
+  },
+  notifications: {
+    list() {
+      return send('/support/notifications');
+    },
+    markRead(id) {
+      return send(`/support/notifications/${id}/read`, { method: 'POST' });
+    },
+  },
 };
 
 export const api = {

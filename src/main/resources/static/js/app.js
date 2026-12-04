@@ -12,6 +12,7 @@ import {
   setButtonLoading,
   clearFieldErrors,
   showFormAlert,
+  toastLink,
   applyFieldErrors,
   formValue,
   readAddress,
@@ -34,6 +35,7 @@ import * as patientPaymentsView from './views/patientPayments.js';
 import * as cashDeskView from './views/cashDesk.js';
 import * as referralInboxView from './views/referralInbox.js';
 import * as supportView from './views/support.js';
+import * as supportFaqView from './views/supportFaq.js';
 
 const ROUTES = {
   dashboard: {
@@ -141,6 +143,13 @@ const ROUTES = {
     roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST', 'PATIENT'],
     nav: 'support',
   },
+  'support-faq': {
+    title: 'FAQ',
+    subtitle: 'Часто задаваемые вопросы и инструкции',
+    module: supportFaqView,
+    roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST', 'PATIENT'],
+    nav: 'support-faq',
+  },
 };
 
 const NAV_GROUPS = [
@@ -177,6 +186,7 @@ const NAV_GROUPS = [
     label: 'Поддержка',
     items: [
       { route: 'support', label: 'Техническая поддержка', icon: 'support', roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST', 'PATIENT'] },
+      { route: 'support-faq', label: 'FAQ', icon: 'support', roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST', 'PATIENT'] },
     ],
   },
 ];
@@ -199,6 +209,9 @@ const sidebarOverlay = document.getElementById('sidebar-overlay');
 let currentCleanup = null;
 let routeToken = 0;
 let healthTimer = null;
+let supportNotificationsTimer = null;
+let supportNotificationsLoading = false;
+let shownSupportNotificationIds = new Set();
 let sessionExpiredHandlerBound = false;
 
 function defaultRouteName() {
@@ -438,6 +451,51 @@ async function refreshReferralBadge() {
   }
 }
 
+async function refreshSupportNotifications() {
+  if (!store.user || supportNotificationsLoading) return;
+  const userId = store.user.id;
+  supportNotificationsLoading = true;
+  try {
+    const notifications = await api.support.notifications.list();
+    if (store.user?.id !== userId) return;
+    notifications.forEach((notification) => {
+      if (shownSupportNotificationIds.has(notification.id)) return;
+      const copy = supportNotificationCopy(notification);
+      if (!copy) return;
+      shownSupportNotificationIds.add(notification.id);
+      toastLink(
+        copy.message,
+        `#/support?ticket=${encodeURIComponent(notification.ticketId)}`,
+        'info',
+        copy.title,
+        () => api.support.notifications.markRead(notification.id),
+      );
+    });
+  } catch (error) {
+    console.warn('Could not refresh support notifications:', getErrorMessage(error));
+  } finally {
+    supportNotificationsLoading = false;
+  }
+}
+
+function supportNotificationCopy(notification) {
+  switch (notification.type) {
+    case 'NEW_SUPPORT_TICKET':
+      return {
+        title: t('Новое обращение в техподдержку'),
+        message: t('Поступила новая жалоба: {0}', [notification.ticketSubject]),
+      };
+    case 'SUPPORT_TICKET_ACCEPTED':
+      return { title: t('Техническая поддержка'), message: t('Вашу жалобу приняли') };
+    case 'SUPPORT_TICKET_REJECTED':
+      return { title: t('Техническая поддержка'), message: t('Ваша жалоба отклонена') };
+    case 'SUPPORT_TICKET_RESOLVED':
+      return { title: t('Техническая поддержка'), message: t('Рассмотрено') };
+    default:
+      return null;
+  }
+}
+
 function showApp(user) {
   store.user = user;
   loginScreen.classList.add('hidden');
@@ -446,6 +504,7 @@ function showApp(user) {
   document.getElementById('menu-toggle').classList.remove('hidden');
   document.getElementById('header-phone').classList.add('hidden');
   lastReferralCount = null;
+  shownSupportNotificationIds = new Set();
   setUserInterface(user);
   renderNav();
   if (!window.location.hash || window.location.hash === '#') {
@@ -454,6 +513,7 @@ function showApp(user) {
   handleRoute();
   checkHealth();
   refreshReferralBadge();
+  refreshSupportNotifications();
   if (user.role === 'PATIENT') {
     api.me.setLanguage(getLang()).catch(() => null);
   }
@@ -463,10 +523,14 @@ function showApp(user) {
       refreshReferralBadge();
     }, 20000);
   }
+  if (!supportNotificationsTimer) {
+    supportNotificationsTimer = window.setInterval(refreshSupportNotifications, 5000);
+  }
 }
 
 function showLogin(message = '') {
   store.user = null;
+  document.querySelectorAll('.toast-link').forEach((element) => element.remove());
   appElement.classList.add('hidden');
   loginScreen.classList.remove('hidden');
   document.getElementById('user-menu').classList.add('hidden');
@@ -717,6 +781,10 @@ function bindApp() {
       window.clearInterval(healthTimer);
       healthTimer = null;
     }
+    if (supportNotificationsTimer) {
+      window.clearInterval(supportNotificationsTimer);
+      supportNotificationsTimer = null;
+    }
     if (typeof currentCleanup === 'function') {
       try {
         currentCleanup();
@@ -748,6 +816,10 @@ function bindSessionExpiry() {
     if (healthTimer) {
       window.clearInterval(healthTimer);
       healthTimer = null;
+    }
+    if (supportNotificationsTimer) {
+      window.clearInterval(supportNotificationsTimer);
+      supportNotificationsTimer = null;
     }
     history.replaceState(null, '', window.location.pathname);
     viewElement.innerHTML = '';

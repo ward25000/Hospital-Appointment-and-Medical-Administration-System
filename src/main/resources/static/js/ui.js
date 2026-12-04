@@ -379,6 +379,39 @@ export function toast(message, type = 'success', title = null) {
   window.setTimeout(remove, 4600 + toastCounter * 20);
 }
 
+export function toastLink(message, href, type = 'info', title = null, onClick = null) {
+  const root = document.getElementById('toast-root');
+  if (!root) return;
+  const iconName = type === 'error' ? 'alert-circle' : type === 'info' ? 'info' : 'check-circle';
+  const heading = title || (type === 'error' ? t('Ошибка') : type === 'info' ? t('Информация') : t('Готово'));
+  const element = document.createElement('a');
+  toastCounter += 1;
+  element.className = `toast toast-link toast-${type}`;
+  element.href = href;
+  element.setAttribute('role', 'status');
+  element.innerHTML = `
+    <span class="toast-icon">${icon(iconName)}</span>
+    <span class="toast-copy">
+      <strong>${esc(heading)}</strong>
+      <span>${esc(message)}</span>
+    </span>
+  `;
+  if (onClick) {
+    element.addEventListener('click', () => {
+      Promise.resolve().then(onClick).catch((error) => {
+        toast(error?.message || t('Не удалось отметить уведомление'), 'error');
+      });
+    });
+  }
+  root.appendChild(element);
+  window.setTimeout(() => {
+    if (element.isConnected) {
+      element.classList.add('is-leaving');
+      window.setTimeout(() => element.remove(), 210);
+    }
+  }, 12000 + toastCounter * 20);
+}
+
 const modalStack = [];
 let modalKeyHandlerBound = false;
 

@@ -2,6 +2,8 @@ package com.ward.hospital.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
@@ -23,9 +25,13 @@ public class SupportMessage extends BaseEntity {
     @JoinColumn(name = "ticket_id", nullable = false)
     private SupportTicket ticket;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "sender_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "sender_id")
     private User sender;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "message_type", nullable = false, length = 20)
+    private SupportMessageType type = SupportMessageType.USER;
 
     @Column(name = "content", nullable = false, length = 4000)
     private String content;
@@ -43,8 +49,22 @@ public class SupportMessage extends BaseEntity {
         this.content = content;
     }
 
+    private SupportMessage(SupportTicket ticket, String content, SupportMessageType type) {
+        this.ticket = ticket;
+        this.content = content;
+        this.type = type;
+    }
+
+    public static SupportMessage system(SupportTicket ticket, String content) {
+        return new SupportMessage(ticket, content, SupportMessageType.SYSTEM);
+    }
+
     public User getSender() {
         return sender;
+    }
+
+    public SupportMessageType getType() {
+        return type;
     }
 
     public String getContent() {

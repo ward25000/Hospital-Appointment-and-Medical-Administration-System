@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -91,6 +92,7 @@ class SupportControllerIntegrationTest {
                         .with(user(patient)).with(csrf())
                 )
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.messages[0].content").value("После входа вижу пустую страницу"))
                 .andExpect(jsonPath("$.messages[0].attachments[0].fileName").value("screenshot.png"))
                 .andExpect(jsonPath("$.messages[0].attachments[0].contentType").value("image/png"))
@@ -126,16 +128,143 @@ class SupportControllerIntegrationTest {
                         .with(user(admin)).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
+                                {"message":"Ответ до принятия"}
+                                """))
+                .andExpect(status().isUnprocessableEntity());
+
+        mockMvc.perform(post("/api/support/" + ticketId + "/accept")
+                        .with(user(admin)).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.messages[1].type").value("SYSTEM"))
+                .andExpect(jsonPath("$.messages[1].content").value("Заявка принята"));
+        mockMvc.perform(get("/api/support/notifications").with(user(patient)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].type").value("SUPPORT_TICKET_ACCEPTED"))
+                .andExpect(jsonPath("$[0].ticketId").value(ticketId));
+
+        mockMvc.perform(post("/api/support/" + ticketId + "/messages")
+                        .with(user(admin)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
                                 {"message":"Проверили обращение, попробуйте обновить страницу"}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.messages.length()").value(2))
-                .andExpect(jsonPath("$.messages[1].senderRole").value("Администратор"));
+                                .andExpect(jsonPath("$.messages.length()").value(3))
+                                .andExpect(jsonPath("$.messages[2].senderRole").value("Администратор"));
 
         mockMvc.perform(get("/api/support/" + ticketId).with(user(patient)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.messages.length()").value(2))
-                .andExpect(jsonPath("$.messages[1].content").value("Проверили обращение, попробуйте обновить страницу"));
+                                .andExpect(jsonPath("$.messages.length()").value(3))
+                                .andExpect(jsonPath("$.messages[2].content").value("Проверили обращение, попробуйте обновить страницу"));
+
+        mockMvc.perform(post("/api/support/" + ticketId + "/resolve")
+                                        .with(user(admin)).with(csrf()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.status").value("RESOLVED"))
+                                .andExpect(jsonPath("$.messages[3].content").value("Рассмотрено"));
+    }
+
+    @Test
+    @DisplayName("Rejection records a system message and a required administrator reason")
+    void rejectedTicketIncludesAdministratorReasonAndCannotContinue() throws Exception {
+        JsonNode ticket = createTicket(patient, false);
+        long ticketId = ticket.get("id").asLong();
+
+        mockMvc.perform(post("/api/support/" + ticketId + "/accept")
+                        .with(user(patient)).with(csrf()))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/support/" + ticketId + "/reject")
+                                        .with(user(admin)).with(csrf())
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content("""
+                                                {"reason":"Недостаточно данных"}
+                                                """))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.status").value("REJECTED"))
+                                .andExpect(jsonPath("$.messages[1].type").value("SYSTEM"))
+                                .andExpect(jsonPath("$.messages[1].content").value("Заявка отклонена"))
+                                .andExpect(jsonPath("$.messages[2].content").value("Недостаточно данных"))
+                                .andExpect(jsonPath("$.messages[2].senderRole").value("Администратор"));
+        mockMvc.perform(get("/api/support/notifications").with(user(patient)))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$[0].type").value("SUPPORT_TICKET_REJECTED"));
+
+        mockMvc.perform(post("/api/support/" + ticketId + "/messages")
+                                        .with(user(patient)).with(csrf())
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content("""
+                                                {"message":"Продолжение"}
+                                                """))
+                                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    @DisplayName("FAQ can be managed by administrators and read by other support users")
+    void faqIsReadableByAllAndEditableOnlyByAdmin() throws Exception {
+        String created = mockMvc.perform(post("/api/support/faq")
+                                        .with(user(admin)).with(csrf())
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content("""
+                                                {"question":"Как сбросить пароль?","answer":"Откройте настройки профиля."}
+                                                """))
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.question").value("Как сбросить пароль?"))
+                                .andReturn().getResponse().getContentAsString();
+        long faqId = objectMapper.readTree(created).get("id").asLong();
+
+        mockMvc.perform(get("/api/support/faq").with(user(patient)))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$[0].answer").value("Откройте настройки профиля."));
+        mockMvc.perform(put("/api/support/faq/" + faqId)
+                                        .with(user(doctor)).with(csrf())
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content("""
+                                                {"question":"Обновлённый вопрос","answer":"Новая инструкция"}
+                                                """))
+                                .andExpect(status().isForbidden());
+
+        mockMvc.perform(put("/api/support/faq/" + faqId)
+                                        .with(user(admin)).with(csrf())
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content("""
+                                                {"question":"Обновлённый вопрос","answer":"Новая инструкция"}
+                                                """))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.question").value("Обновлённый вопрос"));
+
+        mockMvc.perform(delete("/api/support/faq/" + faqId).with(user(doctor)).with(csrf()))
+                                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/support/faq/" + faqId).with(user(admin)).with(csrf()))
+                                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("New support requests notify administrators until the notification is read")
+    void supportNotificationsAreStoredForTheirRecipients() throws Exception {
+        JsonNode ticket = createTicket(patient, false);
+        long ticketId = ticket.get("id").asLong();
+
+        String notificationList = mockMvc.perform(get("/api/support/notifications").with(user(admin)))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$[0].type").value("NEW_SUPPORT_TICKET"))
+                                .andExpect(jsonPath("$[0].ticketId").value(ticketId))
+                                .andReturn().getResponse().getContentAsString();
+        long notificationId = objectMapper.readTree(notificationList).get(0).get("id").asLong();
+
+        mockMvc.perform(get("/api/support/notifications").with(user(patient)))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$").isEmpty());
+        mockMvc.perform(post("/api/support/notifications/" + notificationId + "/read")
+                                        .with(user(patient)).with(csrf()))
+                                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/support/notifications/" + notificationId + "/read")
+                                        .with(user(admin)).with(csrf()))
+                                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/support/notifications").with(user(admin)))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$").isEmpty());
     }
 
     @Test

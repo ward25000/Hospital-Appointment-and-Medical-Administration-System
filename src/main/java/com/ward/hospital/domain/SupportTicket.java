@@ -2,8 +2,10 @@ package com.ward.hospital.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Index;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
@@ -31,6 +33,10 @@ public class SupportTicket extends BaseEntity {
     @Column(name = "last_message_at", nullable = false)
     private LocalDateTime lastMessageAt;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    private SupportTicketStatus status = SupportTicketStatus.PENDING;
+
     @OneToMany(mappedBy = "ticket", fetch = FetchType.LAZY)
     @OrderBy("createdAt ASC, id ASC")
     private List<SupportMessage> messages = new ArrayList<>();
@@ -54,6 +60,14 @@ public class SupportTicket extends BaseEntity {
 
     public LocalDateTime getLastMessageAt() {
         return lastMessageAt;
+    }
+
+    public SupportTicketStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(SupportTicketStatus status) {
+        this.status = status;
     }
 
     public void setLastMessageAt(LocalDateTime lastMessageAt) {

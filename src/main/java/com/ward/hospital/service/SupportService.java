@@ -4,11 +4,14 @@ import com.ward.hospital.domain.Role;
 import com.ward.hospital.domain.SupportAttachment;
 import com.ward.hospital.domain.SupportAttachmentContent;
 import com.ward.hospital.domain.SupportMessage;
+import com.ward.hospital.domain.SupportNotificationType;
 import com.ward.hospital.domain.SupportTicket;
+import com.ward.hospital.domain.SupportTicketStatus;
 import com.ward.hospital.domain.User;
 import com.ward.hospital.dto.support.SupportAttachmentDownload;
 import com.ward.hospital.dto.support.SupportMessageRequest;
 import com.ward.hospital.dto.support.SupportTicketCreateRequest;
+import com.ward.hospital.dto.support.SupportTicketDecisionRequest;
 import com.ward.hospital.dto.support.SupportTicketResponse;
 import com.ward.hospital.dto.support.SupportTicketSummaryResponse;
 import com.ward.hospital.exception.BusinessRuleException;
@@ -46,17 +49,20 @@ public class SupportService {
     private final SupportAttachmentRepository attachmentRepository;
     private final SupportAttachmentContentRepository attachmentContentRepository;
     private final UserRepository userRepository;
+    private final SupportNotificationService notificationService;
 
     public SupportService(SupportTicketRepository ticketRepository,
                           SupportMessageRepository messageRepository,
                           SupportAttachmentRepository attachmentRepository,
                           SupportAttachmentContentRepository attachmentContentRepository,
-                          UserRepository userRepository) {
+                          UserRepository userRepository,
+                          SupportNotificationService notificationService) {
         this.ticketRepository = ticketRepository;
         this.messageRepository = messageRepository;
         this.attachmentRepository = attachmentRepository;
         this.attachmentContentRepository = attachmentContentRepository;
         this.userRepository = userRepository;
+        this.notificationService = notificationService;
     }
 
     public List<SupportTicketSummaryResponse> findTickets(UserPrincipal actor) {
@@ -76,6 +82,7 @@ public class SupportService {
     @Transactional
     public void deleteTicket(Long id, UserPrincipal actor) {
         requireTicketVisibility(id, actor);
+        notificationService.deleteForTicket(id);
         attachmentContentRepository.deleteAllByTicketId(id);
         attachmentRepository.deleteAllByTicketId(id);
         messageRepository.deleteAllByTicketId(id);
@@ -103,6 +110,7 @@ public class SupportService {
             SupportAttachment saved = attachmentRepository.save(entity);
             attachmentContentRepository.save(new SupportAttachmentContent(saved, attachment.content()));
         }
+        notificationService.notifyAdministrators(ticket);
         return SupportTicketResponse.from(ticketRepository.findDetailedById(ticket.getId())
                 .orElseThrow(() -> new NotFoundException("Обращение не найдено")));
     }
@@ -126,11 +134,73 @@ public class SupportService {
     @Transactional
     public SupportTicketResponse addMessage(Long ticketId, SupportMessageRequest request, UserPrincipal actor) {
         SupportTicket ticket = requireVisibleTicket(ticketId, actor);
+        if (ticket.getStatus() != SupportTicketStatus.ACCEPTED) {
+            throw new BusinessRuleException("Переписка доступна только по принятой заявке");
+        }
         User sender = findUser(actor.getId());
         SupportMessage message = new SupportMessage(ticket, sender, request.message().trim());
         ticket.addMessage(message);
         messageRepository.save(message);
         ticket.setLastMessageAt(LocalDateTime.now());
+        return SupportTicketResponse.from(ticketRepository.findDetailedById(ticketId)
+                .orElseThrow(() -> new NotFoundException("Обращение не найдено")));
+    }
+
+    @Transactional
+    public SupportTicketResponse accept(Long ticketId, UserPrincipal actor) {
+        SupportTicket ticket = requireAdminTicket(ticketId, actor);
+        requireStatus(ticket, SupportTicketStatus.PENDING);
+        ticket.setStatus(SupportTicketStatus.ACCEPTED);
+        addSystemMessage(ticket, "Заявка принята");
+        notificationService.notifyOwner(ticket, SupportNotificationType.SUPPORT_TICKET_ACCEPTED);
+        return reloadTicket(ticketId);
+    }
+
+    @Transactional
+    public SupportTicketResponse reject(Long ticketId, SupportTicketDecisionRequest request, UserPrincipal actor) {
+        SupportTicket ticket = requireAdminTicket(ticketId, actor);
+        requireStatus(ticket, SupportTicketStatus.PENDING);
+        ticket.setStatus(SupportTicketStatus.REJECTED);
+        addSystemMessage(ticket, "Заявка отклонена");
+        SupportMessage reason = new SupportMessage(ticket, findUser(actor.getId()), request.reason().trim());
+        ticket.addMessage(reason);
+        messageRepository.save(reason);
+        ticket.setLastMessageAt(LocalDateTime.now());
+        notificationService.notifyOwner(ticket, SupportNotificationType.SUPPORT_TICKET_REJECTED);
+        return reloadTicket(ticketId);
+    }
+
+    @Transactional
+    public SupportTicketResponse resolve(Long ticketId, UserPrincipal actor) {
+        SupportTicket ticket = requireAdminTicket(ticketId, actor);
+        requireStatus(ticket, SupportTicketStatus.ACCEPTED);
+        ticket.setStatus(SupportTicketStatus.RESOLVED);
+        addSystemMessage(ticket, "Рассмотрено");
+        notificationService.notifyOwner(ticket, SupportNotificationType.SUPPORT_TICKET_RESOLVED);
+        return reloadTicket(ticketId);
+    }
+
+    private void addSystemMessage(SupportTicket ticket, String content) {
+        SupportMessage message = SupportMessage.system(ticket, content);
+        ticket.addMessage(message);
+        messageRepository.save(message);
+        ticket.setLastMessageAt(LocalDateTime.now());
+    }
+
+    private SupportTicket requireAdminTicket(Long id, UserPrincipal actor) {
+        if (!actor.isAdmin()) {
+            throw new ForbiddenOperationException("Недостаточно прав для выполнения операции");
+        }
+        return requireVisibleTicket(id, actor);
+    }
+
+    private void requireStatus(SupportTicket ticket, SupportTicketStatus expected) {
+        if (ticket.getStatus() != expected) {
+            throw new BusinessRuleException("Нельзя выполнить это действие для текущего статуса заявки");
+        }
+    }
+
+    private SupportTicketResponse reloadTicket(Long ticketId) {
         return SupportTicketResponse.from(ticketRepository.findDetailedById(ticketId)
                 .orElseThrow(() -> new NotFoundException("Обращение не найдено")));
     }

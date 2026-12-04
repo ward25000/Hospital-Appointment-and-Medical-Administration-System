@@ -1,6 +1,7 @@
 package com.ward.hospital.dto.support;
 
 import com.ward.hospital.domain.SupportTicket;
+import com.ward.hospital.domain.SupportTicketStatus;
 
 import java.time.LocalDateTime;
 
@@ -12,6 +13,7 @@ public record SupportTicketSummaryResponse(
         String ownerRole,
         LocalDateTime createdAt,
         LocalDateTime lastMessageAt,
+        SupportTicketStatus status,
         long messageCount
 ) {
 
@@ -24,6 +26,7 @@ public record SupportTicketSummaryResponse(
                 ticket.getOwner().getRole().getLabel(),
                 ticket.getCreatedAt(),
                 ticket.getLastMessageAt(),
+                ticket.getStatus(),
                 messageCount
         );
     }
